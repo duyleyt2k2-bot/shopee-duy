@@ -1,0 +1,20 @@
+@import "tailwindcss";
+
+/* Màu thương hiệu: dùng như class bình thường, ví dụ bg-brand, text-brand-dark */
+@theme {
+  --color-brand: #ee4d2d;
+  --color-brand-dark: #d73211;
+  --color-brand-light: #fff1ee;
+  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+@layer base {
+  /* Tailwind v4 mặc định viền = màu chữ (đậm). Đặt lại thành xám nhạt cho cả trang */
+  *, ::before, ::after { border-color: var(--color-gray-200); }
+  body { @apply bg-gray-100 text-gray-800 antialiased; }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
