@@ -31,10 +31,14 @@ export default function Orders() {
     return () => clearTimeout(timer) // dọn dẹp khi rời trang / danh sách đơn đổi
   }, [orders, user.id, tick])
 
-  function onCancel(id) {
+  async function onCancel(id) {
     if (!confirm('Bạn chắc chắn muốn hủy đơn này?')) return
-    if (cancelOrder(id)) toast('Đã hủy đơn hàng')
-    else toast('Đơn đã được xác nhận, không thể hủy', 'error')
+    try {
+      await cancelOrder(id) // database quyết định có hủy được không (còn "Chờ xác nhận" mới hủy được)
+      toast('Đã hủy đơn hàng')
+    } catch (err) {
+      toast(err.message, 'error')
+    }
   }
 
   return (

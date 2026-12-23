@@ -1,27 +1,28 @@
 import { createContext, useContext, useEffect, useState } from 'react'
-import { getSessionUserId, getUsers, hashPassword, KEYS, onStorageChange, saveUsers, setSessionUserId, uid } from '../lib/storage'
+import { friendlyError, supabase } from '../lib/supabase'
 import { validatePassword } from '../lib/validation'
 
 const AuthContext = createContext(null)
 
-// Không bao giờ đưa passwordHash ra ngoài giao diện
-const publicUser = ({ passwordHash: _hash, ...rest }) => rest
-
-// Đọc người đang đăng nhập từ localStorage (nguồn sự thật duy nhất)
-function loadUser() {
-  const id = getSessionUserId()
-  const found = getUsers().find((u) => u.id === id)
-  return found ? publicUser(found) : null
-}
+// Chỉ lấy những gì giao diện cần từ tài khoản Supabase (tên được lưu trong user_metadata lúc đăng ký)
+const toUser = (u) => (u ? { id: u.id, email: u.email, name: u.user_metadata?.name || u.email.split('@')[0] } : null)
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(loadUser)
+  const [user, setUser] = useState(null)
+  // loading: đang hỏi Supabase xem trình duyệt này đã đăng nhập chưa. Chưa biết thì chưa được đá người dùng ra /login.
+  const [loading, setLoading] = useState(true)
 
-  // Tab khác đăng nhập / đăng xuất -> tab này cập nhật theo ngay
   useEffect(() => {
-    return onStorageChange((key) => {
-      if (key === null || key === KEYS.session || key === KEYS.users) setUser(loadUser())
+    // Supabase tự báo khi: tải trang (INITIAL_SESSION), đăng nhập, đăng xuất, làm mới token,
+    // và cả khi TAB KHÁC đăng nhập / đăng xuất -> các tab luôn khớp nhau.
+    // Lưu ý: trong callback này chỉ cập nhật state, không gọi tiếp lệnh nào của supabase (dễ bị treo).
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+      const next = toUser(session?.user)
+      // Giữ nguyên object cũ nếu không có gì đổi, để không làm cả web vẽ lại mỗi lần token được làm mới
+      setUser((prev) => (prev?.id === next?.id && prev?.name === next?.name && prev?.email === next?.email ? prev : next))
+      setLoading(false)
     })
+    return () => data.subscription.unsubscribe()
   }, [])
 
   async function register({ name, email, password }) {
@@ -29,39 +30,31 @@ export function AuthProvider({ children }) {
     const passwordError = validatePassword(password)
     if (passwordError) throw new Error(passwordError)
 
-    const users = getUsers()
-    const normalized = email.trim().toLowerCase()
-    if (users.some((u) => u.email === normalized)) throw new Error('Email này đã được đăng ký')
-
-    const newUser = {
-      id: uid('u_'),
-      name: name.trim(),
-      email: normalized,
-      passwordHash: await hashPassword(password),
-      createdAt: Date.now(),
+    const { data, error } = await supabase.auth.signUp({
+      email: email.trim().toLowerCase(),
+      password,
+      options: { data: { name: name.trim() } },
+    })
+    if (error) {
+      throw new Error(/already registered/i.test(error.message) ? 'Email này đã được đăng ký' : friendlyError(error))
     }
-    saveUsers([...users, newUser])
-    setSessionUserId(newUser.id) // đăng ký xong thì đăng nhập luôn
-    setUser(publicUser(newUser))
+    // Có tài khoản nhưng chưa có phiên = Supabase đang bắt xác nhận email (cài đặt Confirm email chưa tắt)
+    if (!data.session) throw new Error('Tài khoản cần xác nhận email trước khi đăng nhập')
   }
 
   async function login({ email, password }) {
-    const normalized = email.trim().toLowerCase()
-    const found = getUsers().find((u) => u.email === normalized)
-    // Thông báo chung chung để không lộ email nào đã tồn tại
-    if (!found || found.passwordHash !== (await hashPassword(password))) {
-      throw new Error('Email hoặc mật khẩu không đúng')
+    const { error } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password })
+    if (error) {
+      // Thông báo chung chung để không lộ email nào đã tồn tại
+      throw new Error(/invalid login credentials/i.test(error.message) ? 'Email hoặc mật khẩu không đúng' : friendlyError(error))
     }
-    setSessionUserId(found.id)
-    setUser(publicUser(found))
   }
 
-  function logout() {
-    setSessionUserId(null)
-    setUser(null)
+  async function logout() {
+    await supabase.auth.signOut()
   }
 
-  return <AuthContext.Provider value={{ user, register, login, logout }}>{children}</AuthContext.Provider>
+  return <AuthContext.Provider value={{ user, loading, register, login, logout }}>{children}</AuthContext.Provider>
 }
 
 // Hook dùng ở các component: const { user, login } = useAuth()

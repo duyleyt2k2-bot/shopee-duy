@@ -23,13 +23,15 @@ export default function Seller() {
   const toast = useToast()
   const [form, setForm] = useState(EMPTY)
   const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
 
   const mine = products.filter((prod) => prod.sellerId === user.id)
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.value })
   const setNumber = (key) => (digits) => setForm({ ...form, [key]: digits }) // ô số trả về chuỗi chữ số
 
-  function onSubmit(e) {
+  async function onSubmit(e) {
     e.preventDefault()
+    if (saving) return // đang gửi lên máy chủ: bấm thêm cũng không đăng 2 lần
     const price = Number(form.price)
     const originalPrice = Number(form.originalPrice) || price
     const stock = Number(form.stock)
@@ -43,18 +45,25 @@ export default function Seller() {
     if (stock > MAX_STOCK) return setError(`Tồn kho tối đa ${formatNumber(MAX_STOCK)}`)
 
     setError('')
-    addProduct(
-      { ...form, name: form.name.trim(), description: form.description.trim() || 'Chưa có mô tả.', price, originalPrice, stock },
-      user.id,
-    )
-    setForm(EMPTY)
-    toast('Đăng bán thành công!')
+    setSaving(true)
+    try {
+      await addProduct({ ...form, name: form.name.trim(), description: form.description.trim() || 'Chưa có mô tả.', price, originalPrice, stock })
+      setForm(EMPTY)
+      toast('Đăng bán thành công!')
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setSaving(false)
+    }
   }
 
-  function onDelete(id) {
-    if (confirm('Xóa sản phẩm này?')) {
-      deleteProduct(id)
+  async function onDelete(id) {
+    if (!confirm('Xóa sản phẩm này?')) return
+    try {
+      await deleteProduct(id)
       toast('Đã xóa sản phẩm')
+    } catch (err) {
+      toast(err.message, 'error')
     }
   }
 
@@ -130,7 +139,9 @@ export default function Seller() {
           {error && <p className="text-sm text-red-600 sm:col-span-2">{error}</p>}
           <div className="flex items-center gap-4 sm:col-span-2">
             <ProductImage product={previewProduct} size="sm" className="h-20 w-20 rounded-sm border" />
-            <button className="rounded-sm bg-brand px-8 py-2.5 text-white hover:bg-brand-dark">Đăng bán</button>
+            <button disabled={saving} className="rounded-sm bg-brand px-8 py-2.5 text-white hover:bg-brand-dark disabled:opacity-60">
+              {saving ? 'Đang đăng...' : 'Đăng bán'}
+            </button>
           </div>
         </form>
       </section>

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import Loading from '../components/Loading'
 import ProductImage from '../components/ProductImage'
 import QuantityInput from '../components/QuantityInput'
 import { useCart } from '../context/CartContext'
@@ -8,19 +9,20 @@ import { checkStock } from '../lib/stock'
 import { useToast } from '../context/ToastContext'
 
 export default function Cart() {
-  const { items, updateQuantity, removeItems } = useCart()
+  const { items, loading, updateQuantity, removeItems } = useCart()
   const navigate = useNavigate()
   const toast = useToast()
-  // Mặc định chọn hết các sản phẩm còn hàng
-  const [selected, setSelected] = useState(() => items.filter((it) => it.product.stock > 0).map((it) => it.productId))
+  // Lưu những món người dùng BỎ chọn (thay vì những món đã chọn): giỏ tải từ mạng về sau,
+  // món nào mới có mặc định vẫn được chọn.
+  const [unchecked, setUnchecked] = useState([])
 
   const buyable = items.filter((it) => it.product.stock > 0)
-  const chosen = items.filter((it) => selected.includes(it.productId) && it.product.stock > 0)
+  const chosen = buyable.filter((it) => !unchecked.includes(it.productId))
   const total = chosen.reduce((sum, it) => sum + it.product.price * it.quantity, 0)
   const allChecked = buyable.length > 0 && chosen.length === buyable.length
 
-  const toggle = (id) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]))
-  const toggleAll = () => setSelected(allChecked ? [] : buyable.map((it) => it.productId))
+  const toggle = (id) => setUnchecked((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]))
+  const toggleAll = () => setUnchecked(allChecked ? buyable.map((it) => it.productId) : [])
 
   function checkout() {
     // Có món vượt tồn kho (gõ quá số lượng, hoặc người khác vừa mua bớt) -> báo và dừng lại
@@ -28,6 +30,8 @@ export default function Cart() {
     if (stockError) return toast(stockError, 'error')
     navigate('/checkout', { state: { items: chosen.map(({ productId, quantity }) => ({ productId, quantity })), fromCart: true } })
   }
+
+  if (loading) return <Loading text="Đang tải giỏ hàng..." />
 
   if (items.length === 0) {
     return (
@@ -64,7 +68,7 @@ export default function Cart() {
             >
               <input
                 type="checkbox"
-                checked={selected.includes(productId) && !out}
+                checked={!unchecked.includes(productId) && !out}
                 disabled={out}
                 onChange={() => toggle(productId)}
                 className="h-4 w-4 accent-brand"

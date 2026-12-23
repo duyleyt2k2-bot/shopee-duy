@@ -6,7 +6,7 @@ export default function Footer() {
       <div className="mx-auto grid max-w-6xl gap-6 px-4 py-8 text-sm text-gray-600 sm:grid-cols-3">
         <div>
           <h4 className="mb-2 font-semibold text-gray-800">Shopee Duy</h4>
-          <p>Dự án demo học React + Tailwind. Toàn bộ dữ liệu là giả và chỉ lưu trên trình duyệt của bạn.</p>
+          <p>Dự án demo học React + Tailwind. Dữ liệu demo, lưu trên máy chủ Supabase.</p>
         </div>
         <div>
           <h4 className="mb-2 font-semibold text-gray-800">Mã giảm giá thử</h4>

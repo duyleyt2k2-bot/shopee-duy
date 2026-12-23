@@ -78,7 +78,7 @@ export default function Register() {
           {loading ? 'Đang xử lý...' : 'Đăng ký'}
         </button>
       </form>
-      <p className="mt-4 text-center text-xs text-gray-400">Demo: dữ liệu chỉ lưu trên trình duyệt này. Đừng dùng mật khẩu thật.</p>
+      <p className="mt-4 text-center text-xs text-gray-400">Demo: tài khoản được lưu trên máy chủ. Đừng dùng mật khẩu thật.</p>
       <p className="mt-6 text-center text-sm text-gray-500">
         Bạn đã có tài khoản?{' '}
         <Link to="/login" state={location.state} className="font-medium text-brand">

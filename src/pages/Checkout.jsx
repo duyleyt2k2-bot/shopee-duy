@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
+import Loading from '../components/Loading'
 import ProductImage from '../components/ProductImage'
 import { useAuth } from '../context/AuthContext'
 import { useCart } from '../context/CartContext'
@@ -17,8 +18,8 @@ const PAYMENTS = [
 
 export default function Checkout() {
   const { user } = useAuth()
-  const { products, orders, placeOrder } = useShop()
-  const { removeItems } = useCart()
+  const { products, orders, loading, placeOrder } = useShop()
+  const { reload: reloadCart } = useCart()
   const toast = useToast()
   const navigate = useNavigate()
   const { state } = useLocation()
@@ -40,6 +41,8 @@ export default function Checkout() {
   const items = requested
     .map((it) => ({ ...it, product: products.find((prod) => prod.id === it.productId) }))
     .filter((it) => it.product)
+
+  if (loading) return <Loading text="Đang tải đơn hàng..." /> // sản phẩm chưa tải xong thì chưa kết luận "giỏ trống"
 
   // Chỉ quay về giỏ khi THẬT SỰ không có gì để mua, không phải ngay sau khi vừa đặt hàng xong
   if (!placing && items.length === 0) return <Navigate to="/cart" replace />
@@ -63,7 +66,7 @@ export default function Checkout() {
     toast(`Đã áp dụng mã ${found.code}`)
   }
 
-  function onPlaceOrder() {
+  async function onPlaceOrder() {
     if (placingLock.current) return // bấm lần 2 khi lần 1 chưa xong -> bỏ qua
 
     // Cho phép gõ "090 123 4567" hay "090.123.4567": bỏ dấu cách / dấu chấm trước khi kiểm tra và lưu
@@ -81,16 +84,17 @@ export default function Checkout() {
     placingLock.current = true
     setPlacing(true)
     try {
-      // placeOrder tự kiểm tra lại tồn kho, voucher, người bán bằng dữ liệu mới nhất
-      const order = placeOrder({
-        userId: user.id,
+      // Hàm place_order trong database kiểm tra lại tồn kho, voucher, người bán, rồi trừ kho và tạo đơn.
+      // fromCart: database cũng xóa các món vừa mua khỏi giỏ (mua ngay thì không đụng tới giỏ).
+      const order = await placeOrder({
         items: items.map(({ productId, quantity }) => ({ productId, quantity })),
         address: cleanAddress,
         payment,
         voucher: voucherProblem ? null : voucher,
+        fromCart: !!state?.fromCart,
       })
       saveLastAddress(user.id, cleanAddress)
-      if (state?.fromCart) removeItems(items.map((it) => it.productId)) // chỉ xóa khỏi giỏ khi mua từ giỏ
+      if (state?.fromCart) await reloadCart()
       toast('Đặt hàng thành công! 🎉')
       navigate('/orders', { replace: true, state: { newOrderId: order.id } })
     } catch (err) {

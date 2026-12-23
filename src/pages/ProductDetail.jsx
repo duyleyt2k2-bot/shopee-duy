@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import Loading from '../components/Loading'
 import ProductCard from '../components/ProductCard'
 import ProductImage from '../components/ProductImage'
 import QuantityInput from '../components/QuantityInput'
@@ -14,14 +15,16 @@ import { checkStock } from '../lib/stock'
 
 export default function ProductDetail() {
   const { id } = useParams() // lấy :id từ URL /product/:id
-  const { products } = useShop()
+  const { products, loading } = useShop()
   const { user } = useAuth()
   const { addToCart } = useCart()
   const toast = useToast()
   const navigate = useNavigate()
   const [quantity, setQuantity] = useState(1)
+  const [adding, setAdding] = useState(false) // đang thêm vào giỏ: khóa nút, tránh bấm liên tục
 
   const product = products.find((prod) => prod.id === id)
+  if (!product && loading) return <Loading text="Đang tải sản phẩm..." />
   if (!product) {
     return (
       <div className="mx-auto max-w-6xl px-4 py-20 text-center">
@@ -46,9 +49,12 @@ export default function ProductDetail() {
     return false
   }
 
-  function onAddToCart() {
-    if (!requireLogin()) return
-    const error = addToCart(product.id, quantity) // addToCart tự kiểm tra tồn kho (cộng cả số đã có trong giỏ)
+  async function onAddToCart() {
+    if (adding || !requireLogin()) return
+    setAdding(true)
+    // Database tự kiểm tra tồn kho (cộng cả số đã có trong giỏ) và việc tự mua hàng của mình
+    const error = await addToCart(product.id, quantity)
+    setAdding(false)
     toast(error || 'Đã thêm vào giỏ hàng', error ? 'error' : 'success')
   }
 
@@ -111,7 +117,7 @@ export default function ProductDetail() {
           <div className="mt-6 flex flex-wrap gap-3">
             <button
               onClick={onAddToCart}
-              disabled={outOfStock}
+              disabled={outOfStock || adding}
               className="flex items-center gap-2 rounded-sm border border-brand bg-brand-light px-5 py-3 text-brand hover:bg-orange-50 disabled:cursor-not-allowed disabled:opacity-50"
             >
               🛒 Thêm vào giỏ hàng

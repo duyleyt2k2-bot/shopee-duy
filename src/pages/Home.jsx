@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import Loading from '../components/Loading'
 import ProductCard from '../components/ProductCard'
 import { useShop } from '../context/ShopContext'
 import { CATEGORIES } from '../data/products'
@@ -13,7 +14,7 @@ const SORTS = [
 ]
 
 export default function Home() {
-  const { products } = useShop()
+  const { products, loading, loadError } = useShop()
   const [params, setParams] = useSearchParams()
   const q = params.get('q') || ''
   const cat = params.get('cat') || ''
@@ -124,7 +125,11 @@ export default function Home() {
       )}
 
       {/* Lưới sản phẩm */}
-      {list.length > 0 ? (
+      {loading ? (
+        <Loading text="Đang tải sản phẩm..." />
+      ) : loadError ? (
+        <div className="rounded-sm bg-white py-16 text-center text-red-600">⚠️ {loadError}</div>
+      ) : list.length > 0 ? (
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
           {list.map((prod) => (
             <ProductCard key={prod.id} product={prod} />
